@@ -1,7 +1,7 @@
 {{-- En-tête et navigation du module (onglets sur ordinateur, barre du bas sur mobile). $awaitingCount, $hasGarmin et $hasGoogleHealth viennent de CoachModule. --}}
 <header class="appbar">
   <a class="icon-btn" href="{{ route('coach.index') }}" title="Accueil du coach">@include('coach::partials.icon', ['name' => 'back'])<span class="sr-only">Accueil du coach</span></a>
-  <h1>Dada Coach</h1>
+  <h1 class="logo"><span class="logo-script">Dada</span> <span class="logo-block">Coach</span></h1>
   <div class="appbar-actions">
     <a class="icon-btn" href="{{ route('dashboard') }}" title="Accueil du Hub">@include('coach::partials.icon', ['name' => 'home'])<span class="sr-only">Accueil du Hub</span></a>
     @if ($hasGarmin)

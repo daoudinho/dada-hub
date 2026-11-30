@@ -34,9 +34,9 @@
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
-      const line = L.polyline(points, { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8692c', weight: 4 }).addTo(map);
-      L.circleMarker(points[0], { radius: 6, color: '#3ecf7a', fillOpacity: 1 }).addTo(map).bindTooltip('Départ');
-      L.circleMarker(points[points.length - 1], { radius: 6, color: '#ff6b5b', fillOpacity: 1 }).addTo(map).bindTooltip('Arrivée');
+      const line = L.polyline(points, { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#1fe5b0', weight: 4 }).addTo(map);
+      L.circleMarker(points[0], { radius: 6, color: '#8cf07a', fillOpacity: 1 }).addTo(map).bindTooltip('Départ');
+      L.circleMarker(points[points.length - 1], { radius: 6, color: '#ff5d73', fillOpacity: 1 }).addTo(map).bindTooltip('Arrivée');
       map.fitBounds(line.getBounds(), { padding: [16, 16] });
     })();
     </script>

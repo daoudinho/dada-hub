@@ -34,7 +34,7 @@
     <script>
     (() => {
       if (!window.L) return;
-      const color = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#fc5a1e';
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#ff3e9a';
       const draw = (box) => {
         const points = JSON.parse(box.dataset.route || '[]');
         if (points.length < 2) return;
