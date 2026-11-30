@@ -40,8 +40,29 @@
   </div>
 @else
 <div @class(['bubble', 'proposal', $proposal->status])>
-  <strong>{{ $proposal->kind === 'plan' ? 'Programme proposé' : 'Ajustement proposé' }}</strong>
-  @if ($proposal->kind === 'plan')
+  <strong>{{ ['plan' => 'Programme proposé', 'workouts' => 'Séances de fitness proposées'][$proposal->kind] ?? 'Ajustement proposé' }}</strong>
+  @if ($proposal->kind === 'workouts')
+    {{-- Séances de fitness : exercices du catalogue (noms repris de la salle), séries × répétitions × charge. --}}
+    @php
+      $catalog = \App\Modules\Coach\Models\Exercise::ownedBy($proposal->user)->get()->keyBy('id');
+      $item = fn (array $i) => new \App\Modules\Coach\Models\PlannedWorkoutItem(collect($i)->only(['sets', 'reps', 'load_kg', 'duration_seconds', 'rest_seconds'])->all());
+    @endphp
+    <p class="small">{{ $proposal->reason }}</p>
+    <ul>
+      @foreach ($payload['workouts'] ?? [] as $workout)
+        <li>
+          <strong>{{ \Illuminate\Support\Carbon::parse($workout['date'])->locale('fr')->isoFormat('ddd D/MM') }} · {{ $workout['title'] }}</strong>
+          <ul class="small">
+            @foreach ($workout['exercises'] as $proposed)
+              @php $planned = $item($proposed)->setRelation('exercise', $catalog->get($proposed['exercise_id'])); @endphp
+              <li>{{ $catalog->get($proposed['exercise_id'])?->name ?? 'Exercice retiré' }} · {{ $planned->target() }}@if ($planned->restLabel()) · {{ $planned->restLabel() }}@endif</li>
+            @endforeach
+          </ul>
+        </li>
+      @endforeach
+      @foreach ($payload['remove'] ?? [] as $id)<li>➖ Séance de fitness #{{ $id }} retirée</li>@endforeach
+    </ul>
+  @elseif ($proposal->kind === 'plan')
     @if (! empty($payload['feasibility']))
       <span class="pill">{{ \App\Modules\Coach\Models\RunningPlan::FEASIBILITY[$payload['feasibility']] ?? '' }}</span>
     @endif

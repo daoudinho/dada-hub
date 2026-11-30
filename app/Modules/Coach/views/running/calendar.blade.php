@@ -39,10 +39,12 @@
     @php
       $key = $day->toDateString();
       $daySessions = $sessions->get($key, collect());
+      $dayPlanned = $plannedByDay->get($key, collect());
+      $dayWorkouts = $workouts->get($key, collect());
       $unavailable = $unavailabilities->first(fn ($period) => $period->covers($day));
     @endphp
     <div @class(['day', 'past' => $day->isBefore(today()), 'today' => $day->isToday(), 'unavailable' => $unavailable,
-        'empty-day' => $daySessions->isEmpty() && ! $unavailable])>
+        'empty-day' => $daySessions->isEmpty() && $dayPlanned->isEmpty() && $dayWorkouts->isEmpty() && ! $unavailable])>
       <span class="num">{{ ucfirst($day->locale('fr')->isoFormat($loop->first || $day->day === 1 ? 'ddd D MMM' : 'ddd D')) }}</span>
       @isset($periodDays[$key])
         <span class="cycle-mark">{{ $periodDays[$key] }}</span>
@@ -55,6 +57,18 @@
           <strong>{{ $session->title }}</strong>
           <span>{{ $session->typeLabel() }}@if ($session->duration_minutes) · {{ $session->duration_minutes }} min @endif</span>
         </button>
+      @endforeach
+      @foreach ($dayPlanned as $workout)
+        <button type="button" @class(['sess', 't-fitness', 'done' => $workout->isDone()]) data-dialog="fitness-{{ $workout->id }}">
+          <strong>{{ $workout->title }}</strong>
+          <span>Salle · {{ $workout->items->count() }} exercice{{ $workout->items->count() > 1 ? 's' : '' }}</span>
+        </button>
+      @endforeach
+      @foreach ($dayWorkouts as $workout)
+        <a class="sess t-fitness free" href="{{ route('coach.fitness.workouts.show', $workout) }}">
+          <strong>Séance de salle</strong>
+          <span>{{ $workout->totalLoadLabel() }}</span>
+        </a>
       @endforeach
     </div>
   @endforeach
@@ -90,6 +104,26 @@
         <label class="field"><span>Annuler la séance (raison facultative)</span><input name="reason" maxlength="500" placeholder="Fatigue, douleur, imprévu…"></label>
         <div><button class="btn danger small">Annuler la séance</button></div>
       </form>
+    @endif
+
+    <form method="dialog" class="actions"><button class="btn ghost small">Fermer</button></form>
+  </dialog>
+@endforeach
+
+@foreach ($planned as $workout)
+  <dialog id="fitness-{{ $workout->id }}" aria-labelledby="fitness-{{ $workout->id }}-title">
+    <h2 id="fitness-{{ $workout->id }}-title">{{ $workout->title }}</h2>
+    <p class="muted">{{ ucfirst($workout->scheduled_on->locale('fr')->isoFormat('dddd D MMMM')) }} · Séance de salle</p>
+    @include('coach::fitness.planned-detail', ['planned' => $workout])
+
+    @if ($workout->isDone() && $workout->workout)
+      <p class="pill">Faite</p>
+      <a class="btn ghost small" href="{{ route('coach.fitness.workouts.show', $workout->workout) }}">Voir la séance</a>
+    @elseif (! $workout->isDone())
+      <p class="small muted">En salle, suis-la dans l'app Dada Sync (même sans connexion), puis envoie-la au hub.</p>
+      <div class="actions">
+        <a class="btn ghost small" href="{{ route('coach.fitness.workouts.create', ['prevue' => $workout->id]) }}">Saisir ici</a>
+      </div>
     @endif
 
     <form method="dialog" class="actions"><button class="btn ghost small">Fermer</button></form>
@@ -142,6 +176,10 @@ motivation.querySelector('[data-motivation-cancel]').addEventListener('click', (
 const requested = new URLSearchParams(location.search).get('seance');
 if (requested) {
   document.getElementById('session-' + requested)?.showModal();
+}
+const requestedFitness = new URLSearchParams(location.search).get('fitness');
+if (requestedFitness) {
+  document.getElementById('fitness-' + requestedFitness)?.showModal();
 }
 </script>
 @endpush

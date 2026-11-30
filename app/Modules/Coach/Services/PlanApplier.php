@@ -2,7 +2,9 @@
 
 namespace App\Modules\Coach\Services;
 
+use App\Modules\Coach\Models\Exercise;
 use App\Modules\Coach\Models\Goal;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Proposal;
 use App\Modules\Coach\Models\RunningPlan;
 use App\Modules\Coach\Models\RunningSession;
@@ -16,7 +18,11 @@ class PlanApplier
     public function accept(Proposal $proposal): void
     {
         DB::transaction(function () use ($proposal) {
-            $proposal->kind === 'plan' ? $this->applyPlan($proposal) : $this->applyAdjustment($proposal);
+            match ($proposal->kind) {
+                'plan' => $this->applyPlan($proposal),
+                'workouts' => $this->applyWorkouts($proposal),
+                default => $this->applyAdjustment($proposal),
+            };
             $proposal->update(['status' => 'accepted']);
         });
     }
@@ -60,6 +66,36 @@ class PlanApplier
 
         foreach ($payload['add'] ?? [] as $session) {
             $this->createSession($proposal, $session, $planId);
+        }
+    }
+
+    /**
+     * Séances de fitness : celles à retirer (encore prévues) disparaissent, les nouvelles s'ajoutent au calendrier.
+     * Les consignes de placement données remplacent celles de l'exercice ; un exercice retiré du catalogue depuis est ignoré.
+     */
+    private function applyWorkouts(Proposal $proposal): void
+    {
+        $user = $proposal->user;
+        $payload = $proposal->payload;
+
+        PlannedWorkout::ownedBy($user)->where('status', 'planned')->whereIn('id', $payload['remove'] ?? [])->delete();
+
+        $exercises = Exercise::ownedBy($user)->get()->keyBy('id');
+        foreach ($payload['workouts'] ?? [] as $data) {
+            $items = array_values(array_filter($data['exercises'], fn (array $item) => $exercises->has($item['exercise_id'])));
+            if (! $items) {
+                continue;
+            }
+
+            $planned = new PlannedWorkout(['scheduled_on' => $data['date'], 'title' => $data['title'], 'notes' => $data['notes'] ?? null, 'status' => 'planned']);
+            $planned->user()->associate($user)->save();
+
+            foreach ($items as $index => $item) {
+                $planned->items()->create(collect($item)->only(['exercise_id', 'sets', 'reps', 'load_kg', 'duration_seconds', 'rest_seconds', 'notes'])->all() + ['position' => $index + 1]);
+                if (! empty($item['tips'])) {
+                    $exercises[$item['exercise_id']]->update(['tips' => array_values($item['tips'])]);
+                }
+            }
         }
     }
 

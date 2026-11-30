@@ -40,12 +40,13 @@ class Exercise extends Model
 
     protected $table = 'coach_exercises';
 
-    protected $fillable = ['equipment_id', 'name', 'measure', 'muscles', 'secondary_muscles', 'unilateral', 'notes'];
+    protected $fillable = ['equipment_id', 'name', 'measure', 'muscles', 'secondary_muscles', 'unilateral', 'notes', 'tips'];
 
     protected $casts = [
         'muscles' => 'array',
         'secondary_muscles' => 'array',
         'unilateral' => 'boolean',
+        'tips' => 'array',
     ];
 
     /** @return BelongsTo<Equipment, $this> */

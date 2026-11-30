@@ -30,4 +30,5 @@
   </div>
 </fieldset>
 <label class="check"><input type="checkbox" name="unilateral" value="1" @checked($value('unilateral'))> Se fait de chaque côté</label>
-<label class="field"><span>Consignes, réglages (facultatif)</span><textarea name="notes" maxlength="1000">{{ $value('notes') }}</textarea></label>
+<label class="field"><span>Réglages de la machine, mouvement (facultatif)</span><textarea name="notes" maxlength="1000">{{ $value('notes') }}</textarea></label>
+<label class="field"><span>Consignes de placement, une par ligne (facultatif)</span><textarea name="tips_text" rows="3" placeholder="Coudes serrés le long du corps">{{ $exercise ? implode(PHP_EOL, $exercise->tips ?? []) : old('tips_text') }}</textarea></label>

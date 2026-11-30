@@ -9,6 +9,7 @@ use App\Modules\Coach\Console\RecomputeRecordsCommand;
 use App\Modules\Coach\Console\StravaWebhookCommand;
 use App\Modules\Coach\Http\Controllers\StravaWebhookController;
 use App\Modules\Coach\Http\Controllers\SyncApiController;
+use App\Modules\Coach\Http\Controllers\SyncFitnessApiController;
 use App\Modules\Coach\Http\Middleware\AuthenticateSyncAccount;
 use App\Modules\Coach\Http\Middleware\SyncConnectedAccounts;
 use App\Modules\Coach\Models\Conversation;
@@ -20,6 +21,7 @@ use App\Modules\Coach\Models\Goal;
 use App\Modules\Coach\Models\GoogleHealthAccount;
 use App\Modules\Coach\Models\Injury;
 use App\Modules\Coach\Models\PastRace;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Proposal;
 use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Models\RunningSession;
@@ -89,11 +91,13 @@ class CoachModule extends Module
             Route::prefix('api/coach/sync')->name('coach.sync.api.')->middleware(['throttle:60,1', AuthenticateSyncAccount::class])->group(function () {
                 Route::get('etat', [SyncApiController::class, 'status'])->name('status');
                 Route::post('courses', [SyncApiController::class, 'runs'])->name('runs');
+                Route::get('fitness', [SyncFitnessApiController::class, 'program'])->name('fitness');
+                Route::post('fitness/seances', [SyncFitnessApiController::class, 'workouts'])->name('fitness.workouts');
             });
         }
 
         // Chaque donnée du coach n'est visible et modifiable que par son propriétaire.
-        foreach ([Conversation::class, CycleEntry::class, Equipment::class, Exercise::class, Goal::class, Injury::class, PastRace::class, Proposal::class,
+        foreach ([Conversation::class, CycleEntry::class, Equipment::class, Exercise::class, Goal::class, Injury::class, PastRace::class, PlannedWorkout::class, Proposal::class,
             RunningActivity::class, RunningSession::class, Unavailability::class, WeightEntry::class, Workout::class] as $model) {
             Gate::policy($model, OwnerPolicy::class);
         }

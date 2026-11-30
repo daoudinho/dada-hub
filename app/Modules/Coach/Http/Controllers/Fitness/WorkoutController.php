@@ -5,6 +5,7 @@ namespace App\Modules\Coach\Http\Controllers\Fitness;
 use App\Http\Controllers\Controller;
 use App\Modules\Coach\Http\Requests\WorkoutRequest;
 use App\Modules\Coach\Models\Exercise;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Workout;
 use App\Modules\Coach\Services\WorkoutRecorder;
 use Illuminate\Http\RedirectResponse;
@@ -25,10 +26,16 @@ class WorkoutController extends Controller
         ]);
     }
 
+    /** Formulaire vide, ou pré-rempli avec les exercices d'une séance prévue (?prevue=12). */
     public function create(Request $request): View
     {
+        $planned = $request->integer('prevue')
+            ? PlannedWorkout::ownedBy($request->user())->with('items')->where('status', 'planned')->find($request->integer('prevue'))
+            : null;
+
         return view('coach::fitness.workout-form', [
             'exercises' => Exercise::ownedBy($request->user())->with('equipment')->orderBy('name')->get(),
+            'planned' => $planned,
         ]);
     }
 

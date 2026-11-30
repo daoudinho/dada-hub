@@ -6,6 +6,7 @@ use App\Modules\Coach\Database\Factories\WorkoutFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 
 /**
@@ -20,7 +21,7 @@ class Workout extends Model
 
     protected $table = 'coach_workouts';
 
-    protected $fillable = ['performed_on', 'duration_minutes', 'rpe', 'notes', 'source', 'total_load_kg'];
+    protected $fillable = ['performed_on', 'duration_minutes', 'rpe', 'notes', 'source', 'total_load_kg', 'client_uuid'];
 
     protected $casts = [
         'performed_on' => 'date',
@@ -33,6 +34,12 @@ class Workout extends Model
     public function sets(): HasMany
     {
         return $this->hasMany(WorkoutSet::class)->orderBy('position');
+    }
+
+    /** @return HasOne<PlannedWorkout, $this> */
+    public function plannedWorkout(): HasOne
+    {
+        return $this->hasOne(PlannedWorkout::class);
     }
 
     /**

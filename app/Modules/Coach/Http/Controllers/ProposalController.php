@@ -25,7 +25,11 @@ class ProposalController extends Controller
         $applier->accept($proposal);
 
         return to_route('coach.chat.show', $proposal->conversation_id)
-            ->with('status', $proposal->kind === 'plan' ? 'Programme ajouté au calendrier.' : 'Calendrier ajusté.');
+            ->with('status', match ($proposal->kind) {
+                'plan' => 'Programme ajouté au calendrier.',
+                'workouts' => 'Séances de fitness ajoutées au calendrier et dans l\'app Dada Sync.',
+                default => 'Calendrier ajusté.',
+            });
     }
 
     public function refuse(Proposal $proposal): RedirectResponse

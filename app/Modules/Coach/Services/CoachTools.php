@@ -14,6 +14,7 @@ use App\Modules\Coach\Models\Goal;
 use App\Modules\Coach\Models\Injury;
 use App\Modules\Coach\Models\Memory;
 use App\Modules\Coach\Models\PastRace;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Profile;
 use App\Modules\Coach\Models\Proposal;
 use App\Modules\Coach\Models\RunningActivity;
@@ -44,8 +45,11 @@ class CoachTools
     /** Écart entre deux imports en arrière-plan (2 requêtes Strava chacun, limite de 100 par quart d'heure). */
     private const FETCH_SPACING_SECONDS = 20;
 
+    /** Séances de fitness au plus par proposition. */
+    private const MAX_PLANNED_WORKOUTS = 30;
+
     /** Outils réservés aux comptes à qui le Fitness est ouvert. */
-    private const FITNESS_TOOLS = ['propose_exercises', 'record_workout', 'get_fitness_history'];
+    private const FITNESS_TOOLS = ['propose_exercises', 'record_workout', 'get_fitness_history', 'propose_workouts'];
 
     public function __construct(
         private AvailabilityCheck $availability,
@@ -303,6 +307,7 @@ class CoachTools
     private function fitnessDefinitions(): array
     {
         $muscles = ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(Exercise::MUSCLES)]];
+        $tips = ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Consignes de placement, '.GymCatalog::MAX_TIPS.' au plus, quelques mots chacune : « coudes serrés le long du corps », « dos collé au dossier », « genoux dans l\'axe des pieds ».'];
 
         return [
             [
@@ -323,7 +328,8 @@ class CoachTools
                                 'muscles' => $muscles + ['description' => 'Muscles principaux.'],
                                 'secondary_muscles' => $muscles,
                                 'unilateral' => ['type' => 'boolean', 'description' => 'Séries faites de chaque côté.'],
-                                'notes' => ['type' => 'string', 'description' => 'Consigne d\'exécution en une ou deux phrases.'],
+                                'notes' => ['type' => 'string', 'description' => 'Réglage de la machine et mouvement en une ou deux phrases, pour quelqu\'un qui ne la connaît pas.'],
+                                'tips' => $tips,
                             ],
                             'required' => ['name', 'measure', 'muscles'],
                         ], 'description' => '8 exercices au plus.'],
@@ -370,6 +376,42 @@ class CoachTools
                     'required' => ['from', 'to'],
                 ],
             ],
+            [
+                'name' => 'propose_workouts',
+                'description' => 'Propose des séances de fitness à mettre au calendrier (et éventuellement d\'en retirer). Acceptées, elles s\'affichent au calendrier '
+                    .'et dans l\'app Dada Sync, que l\'athlète suit en salle sans connexion : exercice et machine, séries × répétitions × charge, repos, consignes de placement.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'reason' => ['type' => 'string', 'description' => 'Raison en une phrase, montrée à l\'athlète.'],
+                        'workouts' => ['type' => 'array', 'description' => self::MAX_PLANNED_WORKOUTS.' séances au plus.', 'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'date' => ['type' => 'string', 'description' => 'AAAA-MM-JJ, aujourd\'hui ou plus tard.'],
+                                'title' => ['type' => 'string', 'description' => 'Titre court : « Haut du corps », « Renfo jambes ».'],
+                                'notes' => ['type' => 'string', 'description' => 'Échauffement, retour au calme, consignes générales.'],
+                                'exercises' => ['type' => 'array', 'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'exercise_id' => ['type' => 'integer', 'description' => '[#id] du catalogue.'],
+                                        'sets' => ['type' => 'integer'],
+                                        'reps' => ['type' => 'integer', 'description' => 'Répétitions par série (par côté si unilatéral).'],
+                                        'load_kg' => ['type' => 'number', 'description' => 'Charge conseillée en kg (rien au poids du corps).'],
+                                        'duration_seconds' => ['type' => 'integer', 'description' => 'Durée d\'une série, pour un exercice mesuré en durée.'],
+                                        'rest_seconds' => ['type' => 'integer', 'description' => 'Repos entre les séries.'],
+                                        'notes' => ['type' => 'string', 'description' => 'Consigne propre à cette séance : « tempo lent à la descente ».'],
+                                        'tips' => ['description' => $tips['description'].' Remplacent celles de l\'exercice : à donner s\'il n\'en a pas encore.'] + $tips,
+                                    ],
+                                    'required' => ['exercise_id', 'sets'],
+                                ]],
+                            ],
+                            'required' => ['date', 'title', 'exercises'],
+                        ]],
+                        'remove' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Identifiants [#id] de séances de fitness prévues à retirer.'],
+                    ],
+                    'required' => ['reason'],
+                ],
+            ],
         ];
     }
 
@@ -401,6 +443,7 @@ class CoachTools
             'propose_exercises' => $this->proposeExercises($user, $conversation, $input),
             'record_workout' => $this->recordWorkout($user, $input),
             'get_fitness_history' => $this->fitnessHistory($user, $input),
+            'propose_workouts' => $this->proposeWorkouts($user, $conversation, $input),
             default => throw ValidationException::withMessages(['name' => 'Outil inconnu : '.$name]),
         };
     }
@@ -783,7 +826,7 @@ class CoachTools
             throw ValidationException::withMessages(['items' => ucfirst(implode(' ; ', $problems)).'. Propose autre chose à la place.']);
         }
 
-        $items = array_map(fn (array $item) => collect($item)->only(['name', 'equipment', 'measure', 'muscles', 'secondary_muscles', 'unilateral', 'notes'])->all(), $data['items']);
+        $items = array_map(fn (array $item) => collect($item)->only(['name', 'equipment', 'measure', 'muscles', 'secondary_muscles', 'unilateral', 'notes', 'tips'])->all(), $data['items']);
         $proposal = $this->propose($user, $conversation, 'exercises', $data['reason'], ['items' => $items]);
 
         return 'Proposition #'.$proposal->id.' enregistrée ('.count($items).' exercices). Elle s\'affiche sous ton message : l\'athlète répond exercice par exercice. '
@@ -819,14 +862,75 @@ class CoachTools
     }
 
     /**
+     * @param  array<string, mixed>  $input
+     */
+    private function proposeWorkouts(User $user, Conversation $conversation, array $input): string
+    {
+        $data = Validator::make($input, [
+            'reason' => ['required', 'string', 'max:500'],
+            'workouts' => ['nullable', 'array', 'max:'.self::MAX_PLANNED_WORKOUTS],
+            'workouts.*.date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'workouts.*.title' => ['required', 'string', 'max:150'],
+            'workouts.*.notes' => ['nullable', 'string', 'max:2000'],
+            'workouts.*.exercises' => ['required', 'array', 'min:1', 'max:15'],
+            'workouts.*.exercises.*.exercise_id' => ['required', 'integer'],
+            'workouts.*.exercises.*.sets' => ['required', 'integer', 'between:1,20'],
+            'workouts.*.exercises.*.reps' => ['nullable', 'integer', 'between:1,500'],
+            'workouts.*.exercises.*.load_kg' => ['nullable', 'numeric', 'between:0,1000'],
+            'workouts.*.exercises.*.duration_seconds' => ['nullable', 'integer', 'between:1,3600'],
+            'workouts.*.exercises.*.rest_seconds' => ['nullable', 'integer', 'between:0,900'],
+            'workouts.*.exercises.*.notes' => ['nullable', 'string', 'max:500'],
+            'workouts.*.exercises.*.tips' => ['nullable', 'array', 'max:'.GymCatalog::MAX_TIPS],
+            'workouts.*.exercises.*.tips.*' => ['string', 'max:150'],
+            'remove' => ['nullable', 'array', 'max:60'],
+            'remove.*' => ['integer'],
+        ])->validate();
+
+        if (empty($data['workouts']) && empty($data['remove'])) {
+            throw ValidationException::withMessages(['workouts' => 'Proposition vide.']);
+        }
+
+        $remove = collect($data['remove'] ?? [])->unique()->values();
+        $plannedIds = PlannedWorkout::ownedBy($user)->whereIn('id', $remove)->where('status', 'planned')->pluck('id');
+        if ($missing = $remove->diff($plannedIds)->values()->all()) {
+            throw ValidationException::withMessages(['remove' => 'Séances de fitness introuvables ou déjà faites : #'.implode(', #', $missing).'.']);
+        }
+
+        $exerciseIds = collect($data['workouts'] ?? [])->flatMap(fn (array $workout) => array_column($workout['exercises'], 'exercise_id'));
+        $exercises = Exercise::ownedBy($user)->whereIn('id', $exerciseIds)->get()->keyBy('id');
+        $problems = [];
+        foreach ($data['workouts'] ?? [] as $workout) {
+            foreach ($workout['exercises'] as $item) {
+                $exercise = $exercises->get($item['exercise_id']);
+                if (! $exercise) {
+                    $problems[] = '#'.$item['exercise_id'].' n\'est pas dans son catalogue (propose_exercises d\'abord)';
+                } elseif ($exercise->measure === 'duration' && empty($item['duration_seconds'])) {
+                    $problems[] = $exercise->name.' se mesure en durée : indique duration_seconds';
+                } elseif ($exercise->measure !== 'duration' && empty($item['reps'])) {
+                    $problems[] = $exercise->name.' : indique les répétitions';
+                }
+            }
+        }
+        if ($problems) {
+            throw ValidationException::withMessages(['workouts' => ucfirst(implode(' ; ', array_unique($problems))).'.']);
+        }
+
+        $workouts = collect($data['workouts'] ?? [])->sortBy('date')->values()->all();
+        $proposal = $this->propose($user, $conversation, 'workouts', $data['reason'], ['workouts' => $workouts, 'remove' => $remove->all()]);
+
+        return 'Proposition #'.$proposal->id.' enregistrée ('.count($workouts).' séance(s) de fitness). Elle s\'affiche sous ton message avec les boutons Accepter / Refuser ; '
+            .'rien ne change au calendrier avant que l\'athlète l\'accepte.';
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private function propose(User $user, Conversation $conversation, string $kind, string $reason, array $payload): Proposal
     {
         // Une nouvelle proposition remplace celles du même genre encore en attente dans cette conversation
-        // (programme et ajustement d'un côté, exercices de l'autre).
+        // (programme et ajustement de course, exercices, séances de fitness).
         $conversation->proposals()->where('status', 'pending')
-            ->when($kind === 'exercises', fn ($query) => $query->where('kind', 'exercises'), fn ($query) => $query->where('kind', '!=', 'exercises'))
+            ->whereIn('kind', in_array($kind, ['plan', 'adjustment'], true) ? ['plan', 'adjustment'] : [$kind])
             ->update(['status' => 'refused']);
 
         $proposal = new Proposal(['conversation_id' => $conversation->id, 'kind' => $kind, 'reason' => $reason, 'payload' => $payload, 'status' => 'pending']);

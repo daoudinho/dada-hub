@@ -18,6 +18,9 @@ class GymCatalog
     /** Réponses possibles à un exercice proposé. */
     public const ANSWERS = ['have', 'missing', 'declined'];
 
+    /** Consignes de placement au plus par exercice. */
+    public const MAX_TIPS = 6;
+
     /**
      * Règles de validation d'un exercice (formulaire « Ma salle » et propositions du coach), préfixe compris.
      *
@@ -34,6 +37,8 @@ class GymCatalog
             $prefix.'secondary_muscles.*' => [Rule::in(array_keys(Exercise::MUSCLES))],
             $prefix.'unilateral' => ['nullable', 'boolean'],
             $prefix.'notes' => ['nullable', 'string', 'max:1000'],
+            $prefix.'tips' => ['nullable', 'array', 'max:'.self::MAX_TIPS],
+            $prefix.'tips.*' => ['string', 'max:150'],
         ];
     }
 
@@ -84,6 +89,7 @@ class GymCatalog
                         'secondary_muscles' => $item['secondary_muscles'] ?? null,
                         'unilateral' => (bool) ($item['unilateral'] ?? false),
                         'notes' => $item['notes'] ?? null,
+                        'tips' => $item['tips'] ?? null,
                     ]);
                     $exercise->user()->associate($user)->save();
                 }

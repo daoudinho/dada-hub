@@ -4,12 +4,13 @@
 @section('page-class', 'narrow')
 
 @php
-  // Lignes à afficher : celles déjà saisies (après une erreur), sinon trois lignes vides.
-  $rows = array_values(old('entries', [])) ?: array_fill(0, 3, []);
+  // Lignes à afficher : celles déjà saisies (après une erreur), celles de la séance prévue, sinon trois lignes vides.
+  $rows = array_values(old('entries', []))
+      ?: ($planned?->items->map(fn ($item) => $item->only(['exercise_id', 'sets', 'reps', 'load_kg', 'duration_seconds']))->all() ?: array_fill(0, 3, []));
 @endphp
 
 @section('content')
-<h1>Nouvelle séance</h1>
+<h1>{{ $planned ? $planned->title : 'Nouvelle séance' }}</h1>
 @include('coach::fitness.subnav')
 
 @if ($exercises->isEmpty())
@@ -17,6 +18,10 @@
 @else
 <form method="POST" action="{{ route('coach.fitness.workouts.store') }}" class="card form">
   @csrf
+  @if ($planned)
+    <input type="hidden" name="planned_workout_id" value="{{ $planned->id }}">
+    <p class="muted small">Séance prévue le {{ $planned->scheduled_on->locale('fr')->isoFormat('dddd D MMMM') }} : corrige ce que tu as vraiment fait.</p>
+  @endif
 
   @if ($errors->any())
     <div class="errors" role="alert">

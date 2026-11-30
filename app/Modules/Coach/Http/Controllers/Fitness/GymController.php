@@ -108,12 +108,16 @@ class GymController extends Controller
      */
     private function validateExercise(Request $request): array
     {
+        // Consignes de placement : une par ligne dans le formulaire.
+        $tips = collect(preg_split('/\R/', (string) $request->input('tips_text')))->map(fn (string $tip) => trim($tip))->filter()->values()->all();
+        $request->merge(['tips' => $tips ?: null]);
+
         $data = $request->validate([
             ...GymCatalog::exerciseRules(),
             'equipment_id' => ['nullable', 'integer', Rule::exists('coach_equipment', 'id')->where('user_id', $request->user()->id)],
         ]);
 
         // Les muscles secondaires (donnés par le coach) ne figurent pas dans le formulaire : ils restent tels quels.
-        return ['unilateral' => $request->boolean('unilateral')] + $data + ['equipment_id' => null, 'notes' => null];
+        return ['unilateral' => $request->boolean('unilateral')] + $data + ['equipment_id' => null, 'notes' => null, 'tips' => null];
     }
 }

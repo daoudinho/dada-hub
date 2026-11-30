@@ -14,6 +14,7 @@ use App\Modules\Coach\Models\Goal;
 use App\Modules\Coach\Models\Injury;
 use App\Modules\Coach\Models\Memory;
 use App\Modules\Coach\Models\PastRace;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Profile;
 use App\Modules\Coach\Models\Proposal;
 use App\Modules\Coach\Models\RunningActivity;
@@ -405,7 +406,14 @@ class AthleteContext
         $lines[] = '- Catalogue d\'exercices ([#id] pour record_workout) : '.($exercises->isEmpty() ? 'vide (commence par propose_exercises)' : '');
         foreach ($exercises as $exercise) {
             $lines[] = '  - [#'.$exercise->id.'] '.$exercise->name.' · '.($exercise->equipment?->name ?? 'poids du corps').' · '.mb_strtolower(Exercise::MEASURES[$exercise->measure])
-                .' · '.$exercise->musclesLabel().($exercise->unilateral ? ' · unilatéral' : '');
+                .' · '.$exercise->musclesLabel().($exercise->unilateral ? ' · unilatéral' : '')
+                .' · consignes de placement : '.($exercise->tips ? implode(' ; ', $exercise->tips) : 'aucune (à donner avec propose_workouts)');
+        }
+
+        $planned = PlannedWorkout::ownedBy($user)->with('items.exercise')->where('status', 'planned')->where('scheduled_on', '>=', today()->subDays(7))->orderBy('scheduled_on')->get();
+        $lines[] = '- Séances de fitness prévues ([#id] pour propose_workouts → remove) : '.($planned->isEmpty() ? 'aucune' : '');
+        foreach ($planned as $workout) {
+            $lines[] = '  - [#'.$workout->id.'] '.$this->day($workout->scheduled_on).' · '.$workout->summary();
         }
 
         $workouts = Workout::ownedBy($user)->with('sets.exercise')->where('performed_on', '>=', today()->subDays(28))->orderBy('performed_on')->get();
@@ -443,7 +451,7 @@ class AthleteContext
 
         $statuses = ['pending' => 'en attente de réponse', 'accepted' => 'ACCEPTÉE', 'refused' => 'REFUSÉE'];
 
-        $kinds = ['plan' => 'programme', 'adjustment' => 'ajustement', 'exercises' => 'exercices'];
+        $kinds = ['plan' => 'programme', 'adjustment' => 'ajustement', 'exercises' => 'exercices', 'workouts' => 'séances de fitness'];
         $answers = ['have' => 'il l\'a, ajouté', 'missing' => 'machine absente', 'declined' => 'écarté'];
         // Exercices proposés : la réponse de chacun (sans réponse tant qu'il n'a pas cliqué).
         $exerciseAnswers = fn (Proposal $proposal) => $proposal->kind !== 'exercises' ? '' : ' ('.collect($proposal->payload['items'] ?? [])

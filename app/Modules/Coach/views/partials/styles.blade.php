@@ -263,6 +263,11 @@ details.add summary { cursor: pointer; font-weight: 700; color: var(--brand); ma
 .sess.free { display: block; background: var(--surface); border-left-color: var(--good); text-decoration: none; }
 .sess.t-intervals, .sess.t-tempo { border-left-color: var(--accent); }
 .sess.t-test, .sess.t-race { border-left-color: #8a4fc7; }
+.sess.t-fitness { border-left-color: #2f8f9d; background: var(--surface); }
+.sess.t-fitness.done { border-left-color: var(--good); }
+.planned-items { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
+.planned-items li { background: var(--surface); border-radius: 10px; padding: 8px 10px; }
+.planned-items .tips { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 720px) {
   .cal { grid-template-columns: 1fr; }
   .cal .dow, .cal .day.empty-day { display: none; }

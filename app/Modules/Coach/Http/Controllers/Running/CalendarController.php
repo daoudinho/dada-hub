@@ -4,10 +4,12 @@ namespace App\Modules\Coach\Http\Controllers\Running;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Coach\Models\Goal;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Models\RunningPlan;
 use App\Modules\Coach\Models\RunningSession;
 use App\Modules\Coach\Models\Unavailability;
+use App\Modules\Coach\Models\Workout;
 use App\Modules\Coach\Services\CycleTracker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -16,6 +18,7 @@ use Illuminate\View\View;
 /**
  * Programme sous forme de calendrier : 5 semaines à partir de la semaine en cours (ou d'une autre semaine choisie),
  * avec les séances du programme (prévues, faites, annulées). Les courses hors programme sont dans l'historique.
+ * Fitness ouvert : séances de salle prévues par le coach, et séances de salle faites hors programme.
  */
 class CalendarController extends Controller
 {
@@ -33,6 +36,16 @@ class CalendarController extends Controller
 
         $sessions = RunningSession::ownedBy($user)->with('activity')->whereBetween('scheduled_on', [$start, $end])->orderBy('scheduled_on')->get()
             ->groupBy(fn (RunningSession $session) => $session->scheduled_on->toDateString());
+
+        // Fitness : séances prévues (avec leurs exercices) et séances faites sans séance prévue.
+        $fitness = $user->hasModuleFeature('coach', 'fitness');
+        $planned = $fitness
+            ? PlannedWorkout::ownedBy($user)->with(['items.exercise.equipment', 'workout'])->whereBetween('scheduled_on', [$start, $end])->orderBy('scheduled_on')->get()
+            : collect();
+        $workouts = $fitness
+            ? Workout::ownedBy($user)->whereDoesntHave('plannedWorkout')->whereBetween('performed_on', [$start, $end])->get()
+                ->groupBy(fn (Workout $workout) => $workout->performed_on->toDateString())
+            : collect();
 
         // Jours de règles (en cours ou prévues), si l'athlète suit son cycle.
         $periodDays = [];
@@ -52,6 +65,9 @@ class CalendarController extends Controller
             'next' => $start->copy()->addWeeks(self::STEP)->toDateString(),
             'days' => collect($start->toPeriod($end)),
             'sessions' => $sessions,
+            'planned' => $planned,
+            'plannedByDay' => $planned->groupBy(fn (PlannedWorkout $workout) => $workout->scheduled_on->toDateString()),
+            'workouts' => $workouts,
             'unavailabilities' => Unavailability::ownedBy($user)->where('ends_on', '>=', $start)->where('starts_on', '<=', $end)->get(),
             'autoSync' => RunningActivity::syncedFor($user),
             'plan' => RunningPlan::ownedBy($user)->where('status', 'active')->latest()->first(),
