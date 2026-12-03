@@ -355,6 +355,23 @@ class CoachChatTest extends TestCase
         $this->assertStringContainsString('Débrief de la course', Http::recorded()->first()[0]['messages'][1]['content']);
     }
 
+    public function test_athlete_closes_a_cancellation_talk_which_leaves_the_home_but_stays_in_the_chat(): void
+    {
+        $conversation = Conversation::factory()->for($this->athlete)->create(['kind' => 'cancellation', 'title' => 'Séance annulée : Footing', 'status' => 'pending']);
+        $debrief = Conversation::factory()->for($this->athlete)->create(['kind' => 'debrief', 'status' => 'pending']);
+        $stranger = User::factory()->withModules('coach')->withFeatures(['coach' => ['running']])->create();
+
+        $this->actingAs($this->athlete)->get('/coach')->assertSee('Retour sur une séance annulée')->assertSee(route('coach.chat.close', $conversation), false);
+        $this->actingAs($stranger)->post(route('coach.chat.close', $conversation))->assertNotFound();
+        $this->actingAs($this->athlete)->post(route('coach.chat.close', $debrief))->assertStatus(422);
+
+        $this->actingAs($this->athlete)->from('/coach')->post(route('coach.chat.close', $conversation))->assertRedirect('/coach');
+
+        $this->assertSame('closed', $conversation->fresh()->status);
+        $this->actingAs($this->athlete)->get('/coach')->assertDontSee('Retour sur une séance annulée');
+        $this->actingAs($this->athlete)->get(route('coach.chat.index'))->assertSee('Séance annulée : Footing');
+    }
+
     public function test_coach_writes_the_session_review_shown_on_the_run_page(): void
     {
         Http::preventStrayRequests();

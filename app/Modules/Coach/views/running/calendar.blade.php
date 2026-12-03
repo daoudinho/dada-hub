@@ -59,9 +59,9 @@
         </button>
       @endforeach
       @foreach ($dayPlanned as $workout)
-        <button type="button" @class(['sess', 't-fitness', 'done' => $workout->isDone()]) data-dialog="fitness-{{ $workout->id }}">
+        <button type="button" @class(['sess', 't-fitness', 'done' => $workout->isDone(), 'cancelled' => $workout->isCancelled()]) data-dialog="fitness-{{ $workout->id }}">
           <strong>{{ $workout->title }}</strong>
-          <span>Salle · {{ $workout->items->count() }} exercice{{ $workout->items->count() > 1 ? 's' : '' }}</span>
+          <span>{{ $workout->itemsLabel() }}</span>
         </button>
       @endforeach
       @foreach ($dayWorkouts as $workout)
@@ -99,11 +99,7 @@
           <a class="btn" href="{{ route('coach.running.activities.create', ['seance' => $session->id]) }}">Je l'ai faite</a>
         </div>
       @endif
-      <form method="POST" action="{{ route('coach.running.sessions.cancel', $session) }}" class="form" style="margin-top:12px" {{ $session->scheduled_on->isToday() ? 'data-motivation' : '' }}>
-        @csrf
-        <label class="field"><span>Annuler la séance (raison facultative)</span><input name="reason" maxlength="500" placeholder="Fatigue, douleur, imprévu…"></label>
-        <div><button class="btn danger small">Annuler la séance</button></div>
-      </form>
+      @include('coach::running.cancel-form', ['action' => route('coach.running.sessions.cancel', $session), 'date' => $session->scheduled_on])
     @endif
 
     <form method="dialog" class="actions"><button class="btn ghost small">Fermer</button></form>
@@ -119,11 +115,15 @@
     @if ($workout->isDone() && $workout->workout)
       <p class="pill">Faite</p>
       <a class="btn ghost small" href="{{ route('coach.fitness.workouts.show', $workout->workout) }}">Voir la séance</a>
-    @elseif (! $workout->isDone())
+    @elseif ($workout->isCancelled())
+      <p class="pill">Annulée</p>
+      @if ($workout->cancel_reason)<p class="small muted">« {{ $workout->cancel_reason }} »</p>@endif
+    @elseif ($workout->isPlanned())
       <p class="small muted">En salle, suis-la dans l'app Dada Sync (même sans connexion), puis envoie-la au hub.</p>
       <div class="actions">
         <a class="btn ghost small" href="{{ route('coach.fitness.workouts.create', ['prevue' => $workout->id]) }}">Saisir ici</a>
       </div>
+      @include('coach::running.cancel-form', ['action' => route('coach.fitness.planned.cancel', $workout), 'date' => $workout->scheduled_on])
     @endif
 
     <form method="dialog" class="actions"><button class="btn ghost small">Fermer</button></form>
@@ -145,6 +145,19 @@
 <script>
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.addEventListener('click', () => document.getElementById(button.dataset.dialog)?.showModal());
+});
+// Un clic en dehors de la fenêtre (sur le fond assombri) la ferme.
+document.querySelectorAll('dialog').forEach((dialog) => {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) {
+      return;
+    }
+    const box = dialog.getBoundingClientRect();
+    const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+    if (outside) {
+      dialog.close();
+    }
+  });
 });
 // Séance du jour : le bouton « Annuler » montre d'abord la vidéo de motivation.
 const motivation = document.getElementById('motivation');

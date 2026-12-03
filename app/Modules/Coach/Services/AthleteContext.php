@@ -416,6 +416,14 @@ class AthleteContext
             $lines[] = '  - [#'.$workout->id.'] '.$this->day($workout->scheduled_on).' · '.$workout->summary();
         }
 
+        $cancelled = PlannedWorkout::ownedBy($user)->where('status', 'cancelled')->where('scheduled_on', '>=', today()->subDays(14))->orderBy('scheduled_on')->get();
+        if ($cancelled->isNotEmpty()) {
+            $lines[] = '- Séances de fitness annulées (14 derniers jours) :';
+            foreach ($cancelled as $workout) {
+                $lines[] = '  - '.$this->day($workout->scheduled_on).' · '.$workout->title.($workout->cancel_reason ? ' (« '.$workout->cancel_reason.' »)' : '');
+            }
+        }
+
         $workouts = Workout::ownedBy($user)->with('sets.exercise')->where('performed_on', '>=', today()->subDays(28))->orderBy('performed_on')->get();
         $lines[] = '- Séances des 4 dernières semaines : '.($workouts->isEmpty() ? 'aucune' : '');
         foreach ($workouts as $workout) {
@@ -498,9 +506,11 @@ class AthleteContext
                 .'et propose un ajustement seulement s\'il est utile.';
         }
 
-        if ($conversation->kind === 'cancellation' && $session = $conversation->session) {
-            $lines[] = 'Séance annulée : '.$this->day($session->scheduled_on).' · '.$session->typeLabel().' · '.$session->title
-                .($session->cancel_reason ? ' — raison donnée : « '.$session->cancel_reason.' »' : ' — sans raison donnée');
+        if ($cancelled = $conversation->cancelledItem()) {
+            $label = $cancelled instanceof PlannedWorkout
+                ? 'Séance de fitness annulée : '.$this->day($cancelled->scheduled_on).' · '.$cancelled->loadMissing('items.exercise')->summary()
+                : 'Séance annulée : '.$this->day($cancelled->scheduled_on).' · '.$cancelled->typeLabel().' · '.$cancelled->title;
+            $lines[] = $label.($cancelled->cancel_reason ? ' — raison donnée : « '.$cancelled->cancel_reason.' »' : ' — sans raison donnée');
             $lines[] = 'Comprends pourquoi sans culpabiliser (fatigue, douleur, emploi du temps, motivation), enregistre ce qui compte (record_feedback), '
                 .'puis propose de replacer ou d\'alléger la suite si besoin, en gardant l\'objectif final en vue.';
         }

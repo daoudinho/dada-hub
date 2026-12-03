@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Séance de fitness prévue au calendrier, proposée par le coach : ses exercices avec séries, répétitions, charge et repos.
- * Faite quand une séance enregistrée (formulaire, chat ou app Dada Sync) lui est rattachée.
+ * Faite quand une séance enregistrée (formulaire, chat ou app Dada Sync) lui est rattachée ; annulable comme une séance de course.
  */
 class PlannedWorkout extends Model
 {
@@ -21,7 +21,7 @@ class PlannedWorkout extends Model
 
     protected $table = 'coach_planned_workouts';
 
-    protected $fillable = ['scheduled_on', 'title', 'notes', 'status', 'workout_id'];
+    protected $fillable = ['scheduled_on', 'title', 'notes', 'status', 'cancel_reason', 'workout_id'];
 
     protected $casts = ['scheduled_on' => 'date'];
 
@@ -37,9 +37,27 @@ class PlannedWorkout extends Model
         return $this->belongsTo(Workout::class);
     }
 
+    public function isPlanned(): bool
+    {
+        return $this->status === 'planned';
+    }
+
     public function isDone(): bool
     {
         return $this->status === 'done';
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === 'cancelled';
+    }
+
+    /** « Salle · 3 exercices » (items_count si compté, sinon exercices chargés). */
+    public function itemsLabel(): string
+    {
+        $count = $this->items_count ?? $this->items->count();
+
+        return 'Salle · '.$count.' exercice'.($count > 1 ? 's' : '');
     }
 
     /** Rattache la séance faite : la séance prévue passe à « faite ». */

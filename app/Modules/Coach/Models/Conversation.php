@@ -24,7 +24,7 @@ class Conversation extends Model
 
     protected $table = 'coach_conversations';
 
-    protected $fillable = ['kind', 'session_id', 'activity_id', 'title', 'status', 'context_hash'];
+    protected $fillable = ['kind', 'session_id', 'planned_workout_id', 'activity_id', 'title', 'status', 'context_hash'];
 
     /** @return HasMany<Message, $this> */
     public function messages(): HasMany
@@ -42,6 +42,28 @@ class Conversation extends Model
     public function session(): BelongsTo
     {
         return $this->belongsTo(RunningSession::class, 'session_id');
+    }
+
+    /**
+     * Séance de fitness prévue (retour sur une séance de salle annulée).
+     *
+     * @return BelongsTo<PlannedWorkout, $this>
+     */
+    public function plannedWorkout(): BelongsTo
+    {
+        return $this->belongsTo(PlannedWorkout::class, 'planned_workout_id');
+    }
+
+    /** Séance annulée dont parle un retour d'annulation : de course ou de salle. */
+    public function cancelledItem(): RunningSession|PlannedWorkout|null
+    {
+        return $this->kind === 'cancellation' ? ($this->session ?? $this->plannedWorkout) : null;
+    }
+
+    /** Un retour sur une séance annulée peut être fermé par l'athlète : il quitte l'accueil sans être effacé. */
+    public function isClosableByAthlete(): bool
+    {
+        return $this->kind === 'cancellation';
     }
 
     /** @return BelongsTo<RunningActivity, $this> */

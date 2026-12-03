@@ -10,6 +10,7 @@ use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Proposal;
 use App\Modules\Coach\Models\SyncAccount;
 use App\Modules\Coach\Models\Workout;
+use App\Modules\Coach\Services\AthleteContext;
 use App\Modules\Coach\Services\CoachTools;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -99,6 +100,36 @@ class CoachFitnessPlanTest extends TestCase
 
         $this->actingAs($runner)->get(route('coach.running.calendar'))->assertOk()->assertDontSee('Séance cachée');
         $this->actingAs($this->athlete)->get(route('coach.running.calendar'))->assertSee('Séance de salle')->assertSee('2 500 kg');
+    }
+
+    public function test_cancelling_a_planned_workout_opens_a_cancellation_talk_the_coach_understands(): void
+    {
+        $planned = PlannedWorkout::factory()->for($this->athlete)->withItem($this->pulldown)->create(['scheduled_on' => '2026-12-01', 'title' => 'Haut du corps']);
+
+        $this->actingAs($this->athlete)->get(route('coach.running.calendar'))->assertSee(route('coach.fitness.planned.cancel', $planned), false);
+        $this->actingAs($this->athlete)->post(route('coach.fitness.planned.cancel', $planned), ['reason' => 'Épaule douloureuse'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['cancelled', 'Épaule douloureuse'], [$planned->fresh()->status, $planned->fresh()->cancel_reason]);
+        $conversation = Conversation::sole();
+        $this->assertSame(['cancellation', 'pending', $planned->id], [$conversation->kind, $conversation->status, $conversation->planned_workout_id]);
+        $this->assertStringContainsString('Séance de fitness annulée : mar. 01/12 · Haut du corps : Tirage vertical 3×10', app(AthleteContext::class)->build($this->athlete, $conversation));
+        $this->actingAs($this->athlete)->get(route('coach.running.calendar'))->assertSee('« Épaule douloureuse »', false)
+            ->assertDontSee(route('coach.fitness.planned.cancel', $planned), false);
+        $this->actingAs($this->athlete)->get('/coach')->assertSee('Retour sur une séance annulée');
+
+        $this->actingAs($this->athlete)->post(route('coach.fitness.planned.cancel', $planned))->assertStatus(422);
+        $stranger = User::factory()->withModules('coach')->withFeatures(['coach' => ['fitness']])->create();
+        $this->actingAs($stranger)->post(route('coach.fitness.planned.cancel', PlannedWorkout::factory()->for($this->athlete)->create()))->assertNotFound();
+    }
+
+    public function test_only_cancelling_today_s_planned_workout_shows_the_motivation_video_first(): void
+    {
+        $today = PlannedWorkout::factory()->for($this->athlete)->create(['scheduled_on' => '2026-11-30']);
+        $tomorrow = PlannedWorkout::factory()->for($this->athlete)->create(['scheduled_on' => '2026-12-01']);
+
+        $this->actingAs($this->athlete)->get(route('coach.running.calendar'))
+            ->assertSee('seances-prevues/'.$today->id.'/annuler" class="form" style="margin-top:12px" data-motivation', false)
+            ->assertDontSee('seances-prevues/'.$tomorrow->id.'/annuler" class="form" style="margin-top:12px" data-motivation', false);
     }
 
     public function test_app_downloads_planned_workouts_with_tips_and_last_performance(): void

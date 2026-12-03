@@ -12,26 +12,24 @@ use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Services\ReferencePaces;
 use App\Modules\Coach\Services\RunInsights;
 use App\Modules\Coach\Services\Strava\ActivityAnalysis;
+use App\Modules\Coach\Services\TrainingHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
- * Historique des courses (saisies ou importées de Strava) et fiche détaillée de chacune.
+ * Historique des séances faites (courses saisies ou importées, séances de salle) et fiche détaillée de chaque course.
  */
 class ActivityListController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TrainingHistory $history): View
     {
-        $running = $request->user()->hasModuleFeature('coach', 'running');
+        $user = $request->user();
 
         return view('coach::running.activities', [
-            'running' => $running,
-            'activities' => RunningActivity::ownedBy($request->user())
-                ->with('session')
-                ->when(! $running, fn ($query) => $query->whereRaw('1 = 0'))
-                ->latest('started_at')
-                ->paginate(20),
+            'running' => $user->hasModuleFeature('coach', 'running'),
+            'fitness' => $user->hasModuleFeature('coach', 'fitness'),
+            'activities' => $history->paginate($user, 20),
         ]);
     }
 

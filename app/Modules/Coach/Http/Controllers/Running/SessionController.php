@@ -7,7 +7,6 @@ use App\Modules\Coach\Models\RunningSession;
 use App\Modules\Coach\Services\CoachConversation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -22,10 +21,7 @@ class SessionController extends Controller
 
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
-        DB::transaction(function () use ($request, $session, $coach, $data) {
-            $session->update(['status' => 'cancelled', 'cancel_reason' => $data['reason'] ?? null]);
-            $coach->start($request->user(), 'cancellation', 'Séance annulée : '.$session->title, $session);
-        });
+        $coach->cancel($request->user(), $session, $data['reason'] ?? null);
 
         return back()->with('status', 'Séance annulée. Ton coach voudra en parler pour adapter la suite.');
     }

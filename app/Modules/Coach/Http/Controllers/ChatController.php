@@ -54,6 +54,17 @@ class ChatController extends Controller
         ]);
     }
 
+    /** Clôture le retour sur une séance annulée : la conversation est conservée, mais ne s'affiche plus sur l'accueil. */
+    public function close(Conversation $conversation): RedirectResponse
+    {
+        Gate::authorize('update', $conversation);
+        abort_unless($conversation->isClosableByAthlete(), 422, 'Seul le retour sur une séance annulée se clôture ainsi.');
+
+        $conversation->update(['status' => 'closed']);
+
+        return back()->with('status', 'Discussion clôturée. Elle reste disponible dans l\'onglet Coach.');
+    }
+
     /** Message de l'athlète (ou ouverture d'une conversation vide) et réponse du coach, en JSON. */
     public function reply(Request $request, Conversation $conversation, CoachConversation $coach): JsonResponse
     {

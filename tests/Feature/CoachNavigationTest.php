@@ -7,9 +7,11 @@ use App\Modules\Coach\Models\BestEffort;
 use App\Modules\Coach\Models\Conversation;
 use App\Modules\Coach\Models\GarminAccount;
 use App\Modules\Coach\Models\Goal;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Profile;
 use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Models\RunningSession;
+use App\Modules\Coach\Models\Workout;
 use App\Modules\Coach\Services\RunningRecords;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,6 +46,47 @@ class CoachNavigationTest extends TestCase
         $this->actingAs($runner)->get($link)->assertSee('id="session-'.$session->id.'"', false);
     }
 
+    public function test_next_sessions_mix_runs_and_gym_workouts(): void
+    {
+        $athlete = User::factory()->withModules('coach')->withFeatures(['coach' => ['running', 'fitness']])->create();
+        RunningSession::factory()->for($athlete)->create(['scheduled_on' => today()->addDays(3), 'title' => 'Sortie longue']);
+        $workout = PlannedWorkout::factory()->for($athlete)->create(['scheduled_on' => today()->addDay(), 'title' => 'Haut du corps']);
+        PlannedWorkout::factory()->for($athlete)->create(['scheduled_on' => today()->addDays(2), 'title' => 'Déjà faite', 'status' => 'done']);
+
+        $this->actingAs($athlete)->get('/coach')->assertOk()
+            ->assertSeeInOrder(['Haut du corps', 'Sortie longue'])
+            ->assertSee(route('coach.running.calendar', ['fitness' => $workout->id]), false)
+            ->assertDontSee('Déjà faite');
+    }
+
+    public function test_history_mixes_runs_and_gym_workouts_by_date(): void
+    {
+        $athlete = User::factory()->withModules('coach')->withFeatures(['coach' => ['running', 'fitness']])->create();
+        RunningActivity::factory()->for($athlete)->create(['started_at' => today()->subDays(3)->setTime(18, 0), 'name' => 'Course J-3']);
+        RunningActivity::factory()->for($athlete)->create(['started_at' => today()->subDay()->setTime(18, 0), 'name' => 'Course J-1']);
+        $workout = Workout::factory()->for($athlete)->create(['performed_on' => today()->subDays(2)]);
+        PlannedWorkout::factory()->for($athlete)->create(['scheduled_on' => today()->subDays(2), 'title' => 'Haut du corps', 'status' => 'done', 'workout_id' => $workout->id]);
+        $runner = User::factory()->withModules('coach')->withFeatures(['coach' => ['running']])->create();
+        Workout::factory()->for($runner)->create(['performed_on' => today()]);
+
+        $this->actingAs($athlete)->get('/coach')->assertOk()
+            ->assertSeeInOrder(['Historique', 'Course J-1', 'Haut du corps', 'Course J-3']);
+        $this->actingAs($athlete)->get('/coach/running/courses')->assertOk()
+            ->assertSeeInOrder(['Course J-1', route('coach.fitness.workouts.show', $workout), 'Course J-3'], false);
+        $this->actingAs($runner)->get('/coach/running/courses')->assertOk()->assertDontSee('Séance de salle');
+    }
+
+    public function test_history_pages_through_runs_and_gym_workouts_together(): void
+    {
+        $athlete = User::factory()->withModules('coach')->withFeatures(['coach' => ['running', 'fitness']])->create();
+        RunningActivity::factory()->for($athlete)->count(20)->sequence(fn ($sequence) => ['started_at' => today()->subDays($sequence->index + 2)->setTime(18, 0)])->create();
+        RunningActivity::factory()->for($athlete)->create(['started_at' => today()->subDays(30), 'name' => 'Course du mois dernier']);
+        Workout::factory()->for($athlete)->create(['performed_on' => today()->subDay()]);
+
+        $this->actingAs($athlete)->get('/coach/running/courses')->assertOk()->assertSee('Séance de salle')->assertDontSee('Course du mois dernier')->assertSee('Plus anciennes →');
+        $this->actingAs($athlete)->get('/coach/running/courses?page=2')->assertOk()->assertSee('Course du mois dernier')->assertDontSee('Séance de salle');
+    }
+
     public function test_home_shows_only_the_blocks_of_the_open_sub_modules(): void
     {
         $runner = User::factory()->withModules('coach')->withFeatures(['coach' => ['running']])->create();
@@ -52,7 +95,7 @@ class CoachNavigationTest extends TestCase
         $this->actingAs($runner)->get('/coach')->assertOk()
             ->assertSee('Prochaines séances')->assertSee('Kilomètres par semaine')->assertDontSee('Ajoute ta première pesée');
         $this->actingAs($fitness)->get('/coach')->assertOk()
-            ->assertSee('Ajoute ta première pesée')->assertDontSee('Prochaines séances')->assertDontSee('Kilomètres par semaine');
+            ->assertSee('Ajoute ta première pesée')->assertSee('Prochaines séances')->assertDontSee('Kilomètres par semaine');
     }
 
     public function test_new_athlete_is_guided_through_profile_watch_then_coach(): void

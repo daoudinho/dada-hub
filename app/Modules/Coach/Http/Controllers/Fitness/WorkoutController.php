@@ -21,7 +21,7 @@ class WorkoutController extends Controller
     public function index(Request $request): View
     {
         return view('coach::fitness.index', [
-            'workouts' => Workout::ownedBy($request->user())->with('sets.exercise')->latest('performed_on')->latest('id')->paginate(20),
+            'workouts' => Workout::ownedBy($request->user())->with(['sets.exercise', 'plannedWorkout'])->latest('performed_on')->latest('id')->paginate(20),
             'hasExercises' => Exercise::ownedBy($request->user())->exists(),
         ]);
     }

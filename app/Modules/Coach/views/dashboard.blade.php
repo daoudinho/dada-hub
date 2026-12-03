@@ -127,7 +127,16 @@
         <span class="muted small">{{ $conversation->created_at->format('d/m') }}</span>
       </div>
       <p class="muted">{{ $conversation->title }}</p>
-      <a class="btn" href="{{ route('coach.chat.show', $conversation) }}">{{ $conversation->status === 'pending' ? 'Faire le point avec le coach' : 'Reprendre' }}</a>
+      <div class="actions">
+        <a class="btn" href="{{ route('coach.chat.show', $conversation) }}">{{ $conversation->status === 'pending' ? 'Faire le point avec le coach' : 'Reprendre' }}</a>
+        @if ($conversation->isClosableByAthlete())
+          {{-- Ne l'efface pas : elle reste dans l'onglet Coach, mais quitte l'accueil. --}}
+          <form method="POST" action="{{ route('coach.chat.close', $conversation) }}">
+            @csrf
+            <button class="btn ghost">Fermer</button>
+          </form>
+        @endif
+      </div>
     </section>
   @endforeach
 
@@ -139,8 +148,8 @@
     </section>
   @endif
 
-  @if ($running)
-    {{-- Prochaines séances (7 jours) : un clic ouvre le détail dans le calendrier --}}
+  @if ($running || $fitness)
+    {{-- Prochaines séances (7 jours), course et salle : un clic ouvre le détail dans le calendrier --}}
     <section class="card">
       <div class="card-head">
         <h2>Prochaines séances</h2>
@@ -153,9 +162,16 @@
           @foreach ($upcoming as $session)
             <li>
               <span class="when">{{ $session->scheduled_on->isToday() ? 'Auj.' : ucfirst($session->scheduled_on->locale('fr')->isoFormat('ddd D')) }}</span>
-              <a class="what" href="{{ route('coach.running.calendar', ['seance' => $session->id]) }}"><strong>{{ $session->title }}</strong><br><span class="muted small">{{ $session->typeLabel() }}@if ($session->targets()) · {{ $session->targets() }}@endif</span></a>
-              @if (! $autoSync && $session->scheduled_on->lte(today()))
-                <a class="btn small" href="{{ route('coach.running.activities.create', ['seance' => $session->id]) }}">Faite</a>
+              @if ($session instanceof \App\Modules\Coach\Models\PlannedWorkout)
+                <a class="what" href="{{ route('coach.running.calendar', ['fitness' => $session->id]) }}"><strong>{{ $session->title }}</strong><br><span class="muted small">{{ $session->itemsLabel() }}</span></a>
+                @if ($session->scheduled_on->lte(today()))
+                  <a class="btn small" href="{{ route('coach.fitness.workouts.create', ['prevue' => $session->id]) }}">Saisir</a>
+                @endif
+              @else
+                <a class="what" href="{{ route('coach.running.calendar', ['seance' => $session->id]) }}"><strong>{{ $session->title }}</strong><br><span class="muted small">{{ $session->typeLabel() }}@if ($session->targets()) · {{ $session->targets() }}@endif</span></a>
+                @if (! $autoSync && $session->scheduled_on->lte(today()))
+                  <a class="btn small" href="{{ route('coach.running.activities.create', ['seance' => $session->id]) }}">Faite</a>
+                @endif
               @endif
             </li>
           @endforeach
@@ -163,31 +179,42 @@
       @endif
     </section>
 
-    {{-- Historique --}}
+    {{-- Historique : courses et séances de salle --}}
     <section class="card">
       <div class="card-head">
         <h2>Historique</h2>
-        @if ($recentRuns->isNotEmpty())
+        @if ($recent->isNotEmpty())
           <a class="small" href="{{ route('coach.running.activities.index') }}">Voir plus</a>
         @endif
       </div>
-      @if ($recentRuns->isEmpty())
+      @if ($recent->isEmpty())
         <p class="muted">Aucune séance pour l'instant.</p>
       @else
         <ul class="list runs">
-          @foreach ($recentRuns as $run)
+          @foreach ($recent as $entry)
             <li>
-              <a class="what" href="{{ route('coach.running.activities.show', $run) }}">
-                <span class="when">{{ ucfirst($run->started_at->locale('fr')->isoFormat('ddd D MMM')) }}</span>
-                <strong>{{ $run->name ?: ($run->session?->title ?? $run->typeLabel()) }}</strong>
-                @if ($run->new_records)<span class="pill pending" title="Nouveau record">🏆 Record</span>@endif<br>
-                <span class="muted small">{{ number_format($run->distanceKm(), 1, ',', '') }} km · {{ Duration::format($run->moving_seconds) }}@if ($run->pace()) · {{ $run->pace() }}@endif</span>
-              </a>
+              @if ($entry instanceof \App\Modules\Coach\Models\Workout)
+                <a class="what" href="{{ route('coach.fitness.workouts.show', $entry) }}">
+                  <span class="when">{{ ucfirst($entry->performed_on->locale('fr')->isoFormat('ddd D MMM')) }}</span>
+                  <strong>{{ $entry->plannedWorkout?->title ?? 'Séance de salle' }}</strong><br>
+                  <span class="muted small">Salle · {{ $entry->totalLoadLabel() }}@if ($entry->duration_minutes) · {{ $entry->duration_minutes }} min @endif · {{ $entry->sets_count }} séries</span>
+                </a>
+              @else
+                <a class="what" href="{{ route('coach.running.activities.show', $entry) }}">
+                  <span class="when">{{ ucfirst($entry->started_at->locale('fr')->isoFormat('ddd D MMM')) }}</span>
+                  <strong>{{ $entry->name ?: ($entry->session?->title ?? $entry->typeLabel()) }}</strong>
+                  @if ($entry->new_records)<span class="pill pending" title="Nouveau record">🏆 Record</span>@endif<br>
+                  <span class="muted small">{{ number_format($entry->distanceKm(), 1, ',', '') }} km · {{ Duration::format($entry->moving_seconds) }}@if ($entry->pace()) · {{ $entry->pace() }}@endif</span>
+                </a>
+              @endif
             </li>
           @endforeach
         </ul>
       @endif
     </section>
+  @endif
+
+  @if ($running)
 
     {{-- Exploits --}}
     @if ($exploits)

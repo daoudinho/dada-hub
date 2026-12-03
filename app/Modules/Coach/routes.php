@@ -11,6 +11,7 @@ use App\Modules\Coach\Http\Controllers\DashboardController;
 use App\Modules\Coach\Http\Controllers\ExploitController;
 use App\Modules\Coach\Http\Controllers\FeedbackController;
 use App\Modules\Coach\Http\Controllers\Fitness\GymController;
+use App\Modules\Coach\Http\Controllers\Fitness\PlannedWorkoutController;
 use App\Modules\Coach\Http\Controllers\Fitness\WorkoutController;
 use App\Modules\Coach\Http\Controllers\GarminController;
 use App\Modules\Coach\Http\Controllers\GoalController;
@@ -88,6 +89,7 @@ Route::prefix('fitness')->name('fitness.')->middleware('can:coach-fitness')->gro
     Route::post('seances', [WorkoutController::class, 'store'])->name('workouts.store');
     Route::get('seances/{workout}', [WorkoutController::class, 'show'])->whereNumber('workout')->name('workouts.show');
     Route::delete('seances/{workout}', [WorkoutController::class, 'destroy'])->name('workouts.destroy');
+    Route::post('seances-prevues/{plannedWorkout}/annuler', [PlannedWorkoutController::class, 'cancel'])->name('planned.cancel');
 
     Route::get('salle', [GymController::class, 'index'])->name('gym');
     Route::post('salle/machines', [GymController::class, 'storeEquipment'])->name('equipment.store');
@@ -103,6 +105,7 @@ Route::get('exploits', ExploitController::class)->name('exploits');
 Route::get('chat', [ChatController::class, 'index'])->name('chat.index');
 Route::post('chat', [ChatController::class, 'store'])->name('chat.store');
 Route::get('chat/{conversation}', [ChatController::class, 'show'])->name('chat.show');
+Route::post('chat/{conversation}/cloturer', [ChatController::class, 'close'])->name('chat.close');
 Route::post('chat/{conversation}/messages', [ChatController::class, 'reply'])->middleware('throttle:20,1')->name('chat.reply');
 
 Route::post('propositions/{proposal}/accepter', [ProposalController::class, 'accept'])->name('proposals.accept');

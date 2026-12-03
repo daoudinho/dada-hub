@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Modules\Coach\Jobs\WriteAutoReviewJob;
 use App\Modules\Coach\Models\Conversation;
 use App\Modules\Coach\Models\Message;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Models\RunningSession;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -27,18 +29,31 @@ class CoachConversation
         private CoachTools $tools,
     ) {}
 
-    public function start(User $user, string $kind, string $title, ?RunningSession $session = null, ?RunningActivity $activity = null): Conversation
+    public function start(User $user, string $kind, string $title, ?RunningSession $session = null, ?RunningActivity $activity = null, ?PlannedWorkout $plannedWorkout = null): Conversation
     {
         $conversation = new Conversation([
             'kind' => $kind,
             'title' => $title,
             'session_id' => $session?->id,
+            'planned_workout_id' => $plannedWorkout?->id,
             'activity_id' => $activity?->id,
             'status' => in_array($kind, ['debrief', 'cancellation'], true) ? 'pending' : 'open',
         ]);
         $conversation->user()->associate($user)->save();
 
         return $conversation;
+    }
+
+    /** Annule une séance prévue (course ou salle) et ouvre le retour avec le coach, qui demandera pourquoi pour adapter la suite. */
+    public function cancel(User $user, RunningSession|PlannedWorkout $planned, ?string $reason): Conversation
+    {
+        return DB::transaction(function () use ($user, $planned, $reason) {
+            $planned->update(['status' => 'cancelled', 'cancel_reason' => $reason]);
+
+            return $planned instanceof RunningSession
+                ? $this->start($user, 'cancellation', 'Séance annulée : '.$planned->title, $planned)
+                : $this->start($user, 'cancellation', 'Séance annulée : '.$planned->title, plannedWorkout: $planned);
+        });
     }
 
     /** Débrief d'une course ; son bilan sera rédigé sans débrief si l'athlète ne vient pas (WriteAutoReviewJob). */

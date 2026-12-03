@@ -3,9 +3,11 @@
 namespace App\Modules\Coach\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Coach\Models\Conversation;
 use App\Modules\Coach\Models\DailyWellness;
 use App\Modules\Coach\Models\Goal;
+use App\Modules\Coach\Models\PlannedWorkout;
 use App\Modules\Coach\Models\Profile;
 use App\Modules\Coach\Models\RunningActivity;
 use App\Modules\Coach\Models\RunningSession;
@@ -15,17 +17,19 @@ use App\Modules\Coach\Services\Charts;
 use App\Modules\Coach\Services\CycleTracker;
 use App\Modules\Coach\Services\GettingStarted;
 use App\Modules\Coach\Services\RunningRecords;
+use App\Modules\Coach\Services\TrainingHistory;
 use App\Modules\Coach\Services\TrainingLoad;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
- * Accueil : objectif, actions en attente, puis selon les sous-modules ouverts (Running : prochaines séances, historique,
- * exploits, kilomètres ; Fitness : raccourci en tête et poids), récupération et cycle.
+ * Accueil : objectif, actions en attente, prochaines séances et historique (course et salle), puis selon les sous-modules
+ * ouverts (Running : exploits, kilomètres ; Fitness : raccourci en tête et poids), récupération et cycle.
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, Charts $charts, TrainingLoad $trainingLoad, CycleTracker $cycleTracker, RunningRecords $records, GettingStarted $gettingStarted): View
+    public function __invoke(Request $request, Charts $charts, TrainingLoad $trainingLoad, CycleTracker $cycleTracker, RunningRecords $records, GettingStarted $gettingStarted, TrainingHistory $history): View
     {
         $user = $request->user();
         $running = $user->hasModuleFeature('coach', 'running');
@@ -59,11 +63,11 @@ class DashboardController extends Controller
             'awaiting' => Conversation::ownedBy($user)->whereIn('kind', ['debrief', 'cancellation'])->where('status', '!=', 'closed')
                 ->when($lastRun, fn ($query) => $query->where(fn ($query) => $query->whereNull('activity_id')->orWhere('activity_id', '!=', $lastRun->id)))
                 ->latest()->get(),
-            'recentRuns' => RunningActivity::ownedBy($user)->summary()->with('session')->latest('started_at')->limit(5)->get(),
+            'recent' => $history->recent($user, 5),
             'hasOnboarding' => $hasOnboarding,
             // Tant que l'athlète n'a pas fait connaissance avec son coach : parcours de démarrage.
             'start' => $hasOnboarding || $goals->isNotEmpty() ? null : $gettingStarted->status($user),
-            'upcoming' => RunningSession::ownedBy($user)->where('status', 'planned')->whereBetween('scheduled_on', [today(), today()->addDays(7)])->orderBy('scheduled_on')->get(),
+            'upcoming' => $this->upcomingSessions($user, $running, $fitness),
             'cycle' => $cycleTracker->status($user),
             'wellness' => DailyWellness::ownedBy($user)->where('day', '>=', today()->subDays(2))->orderByDesc('day')->first(),
             'recoverySignals' => $trainingLoad->recoverySignals($user),
@@ -73,5 +77,23 @@ class DashboardController extends Controller
             'weightChart' => $charts->weight($weights),
             'distanceChart' => $charts->distance($trainingLoad->weeklyDistance($user, (int) config('coach.distance_chart_weeks'))),
         ]);
+    }
+
+    /**
+     * Séances prévues sur 7 jours, course et salle mêlées par date (la course d'abord le même jour).
+     *
+     * @return Collection<int, RunningSession|PlannedWorkout>
+     */
+    private function upcomingSessions(User $user, bool $running, bool $fitness): Collection
+    {
+        $period = [today(), today()->addDays(7)];
+        $sessions = $running
+            ? RunningSession::ownedBy($user)->where('status', 'planned')->whereBetween('scheduled_on', $period)->get()
+            : collect();
+        $workouts = $fitness
+            ? PlannedWorkout::ownedBy($user)->withCount('items')->where('status', 'planned')->whereBetween('scheduled_on', $period)->get()
+            : collect();
+
+        return $sessions->toBase()->concat($workouts)->sortBy(fn (RunningSession|PlannedWorkout $session) => $session->scheduled_on->toDateString())->values();
     }
 }
