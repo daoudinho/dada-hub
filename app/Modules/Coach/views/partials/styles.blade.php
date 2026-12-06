@@ -199,7 +199,8 @@ a.tile:hover { border-color: rgba(255, 62, 154, .5); }
 .records a:hover { background: #33224f; }
 .records strong { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: .02em; color: var(--brand); text-align: right; }
 .map-card { padding: 0; overflow: hidden; }
-.map { height: 320px; width: 100%; background: #1c1230; }
+/* isolation : les calques de Leaflet (z-index 400 et plus) restent sous la barre du haut et les onglets. */
+.map { isolation: isolate; height: 320px; width: 100%; background: #1c1230; }
 /* Carte claire OpenStreetMap passée en sombre : couleurs inversées puis teintes remises en place. */
 .map .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.85) contrast(.9) saturate(.7) sepia(.15); }
 .map .leaflet-control-attribution { background: rgba(28, 18, 48, .85); color: var(--muted); }
