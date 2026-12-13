@@ -69,6 +69,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs a.on { background: var(--brand-soft); color: var(--fg); box-shadow: inset 0 -2px 0 var(--brand); }
 .tabs a.on svg { color: var(--brand); }
 .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 800; }
+/* Ordinateur et tablette : les onglets restent affichés sous l'en-tête pendant le défilement. */
+@media (min-width: 721px) {
+  .appbar { margin-bottom: 0; }
+  .tabs { position: sticky; top: 56px; z-index: 19; margin: 0 -16px 16px; padding: 8px 16px; background: rgba(18, 10, 31, .82); backdrop-filter: blur(10px); }
+}
 /* Tablette : icône au-dessus du libellé pour gagner de la largeur. */
 @media (min-width: 721px) and (max-width: 960px) {
   .tabs a { flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 12px; font-size: 11px; letter-spacing: .04em; }
@@ -235,8 +240,9 @@ details.add summary { cursor: pointer; font-weight: 700; color: var(--brand); ma
 .table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
 .table th, .table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .scale { display: flex; gap: 4px; flex-wrap: wrap; }
-.scale label { cursor: pointer; }
-.scale input { position: absolute; opacity: 0; pointer-events: none; }
+.scale label { position: relative; cursor: pointer; }
+/* Bouton radio caché sous sa pastille : sans taille fixe, il prenait la largeur de .field input et élargissait la page sur mobile. */
+.scale input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
 .scale span { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 10px; background: var(--surface); border: 1.5px solid var(--line); font-weight: 700; font-size: 14px; }
 .scale input:checked + span { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
 .scale input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }

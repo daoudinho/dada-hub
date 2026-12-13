@@ -49,5 +49,8 @@ return [
         'place' => 'lieu',
         'category' => 'catégorie',
         'filters' => 'filtres',
+        'rpe' => 'effort ressenti',
+        'freshness' => 'forme avant la séance',
+        'pain_notes' => 'douleurs ou gênes',
     ],
 ];

@@ -42,10 +42,12 @@ class Feedback extends Model
         ])->filter()->implode(', ');
     }
 
-    /** « mollet gauche 5/10, genou 2/10 » ; vide sans douleur. */
+    /** « mollet gauche 5/10, genou 2/10 » (notés par le coach) ou « « mollet tendu, genou qui tire » » (texte libre du formulaire) ; vide sans douleur. */
     public function painsLabel(): string
     {
-        return collect($this->pains ?? [])->map(fn (array $pain) => ($pain['zone'] ?? '?').' '.($pain['intensity'] ?? '?').'/10')->implode(', ');
+        return collect($this->pains ?? [])->map(fn (array $pain) => isset($pain['zone'])
+            ? $pain['zone'].' '.($pain['intensity'] ?? '?').'/10'.(filled($pain['note'] ?? null) ? ' ('.$pain['note'].')' : '')
+            : '« '.($pain['note'] ?? '?').' »')->implode(', ');
     }
 
     /** Intensité de la douleur la plus forte signalée (0 à 10). */

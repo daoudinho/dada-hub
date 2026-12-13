@@ -2,6 +2,7 @@
 
 namespace App\Modules\Coach\Models;
 
+use App\Models\User;
 use App\Modules\Coach\Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,9 @@ class Conversation extends Model
     use HasFactory;
 
     public const KINDS = ['onboarding' => 'Premier échange', 'debrief' => 'Débrief', 'cancellation' => 'Séance annulée', 'chat' => 'Discussion'];
+
+    /** Jours sans nouveau message après lesquels une discussion est purgée. */
+    public const RETENTION_DAYS = 15;
 
     protected $table = 'coach_conversations';
 
@@ -81,6 +85,27 @@ class Conversation extends Model
     public function isAwaitingFeedback(): bool
     {
         return in_array($this->kind, ['debrief', 'cancellation'], true) && $this->status !== 'closed';
+    }
+
+    /**
+     * Supprime les discussions de l'athlète sans message depuis RETENTION_DAYS jours (messages et propositions avec elles).
+     * Le coach ne relit jamais une ancienne discussion : ce qui compte est déjà gardé ailleurs (mémoire, fiche, ressentis,
+     * bilans des courses). Restent le premier échange (il marque l'athlète comme accueilli), un débrief ou un retour
+     * d'annulation encore en attente, et une discussion dont une proposition attend une réponse.
+     *
+     * @return int nombre de discussions supprimées
+     */
+    public static function purgeStale(User $user): int
+    {
+        $cutoff = now()->subDays(self::RETENTION_DAYS);
+
+        return static::ownedBy($user)
+            ->where('kind', '!=', 'onboarding')
+            ->where('created_at', '<', $cutoff)
+            ->where(fn ($query) => $query->whereNotIn('kind', ['debrief', 'cancellation'])->orWhere('status', 'closed'))
+            ->whereDoesntHave('messages', fn ($query) => $query->where('created_at', '>=', $cutoff))
+            ->whereDoesntHave('proposals', fn ($query) => $query->where('status', 'pending'))
+            ->delete();
     }
 
     protected static function newFactory(): ConversationFactory

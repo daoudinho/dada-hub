@@ -1,10 +1,10 @@
-{{-- Champs du ressenti rapide (effort, fatigue, sommeil, douleur). Paramètres : $required ; $measuredSleep (DailyWellness de la nuit
+{{-- Champs du ressenti rapide (effort, forme, sommeil, douleurs). Paramètres : $required ; $measuredSleep (DailyWellness de la nuit
      précédant la course, mesurée par la montre) : la question du sommeil disparaît alors au profit de la mesure. --}}
 @php
   $measuredSleep = $measuredSleep ?? null;
   $scales = array_filter([
       'rpe' => ['Effort ressenti', range(1, 10), '1 très facile · 10 maximal'],
-      'fatigue' => ['Forme avant la séance', range(1, 5), '1 en pleine forme · 5 épuisé·e'],
+      'freshness' => ['Forme avant la séance', range(1, 5), '1 épuisé·e · 5 en pleine forme'],
       'sleep' => $measuredSleep ? null : ['Sommeil des dernières nuits', range(1, 5), '1 très mauvais · 5 excellent'],
   ]);
 @endphp
@@ -25,8 +25,5 @@
   @if ($measuredSleep)
     <p class="small muted">Sommeil mesuré par ta montre : <strong>{{ $measuredSleep->sleepLabel() }}</strong>@if ($measuredSleep->sleep_score) (score {{ $measuredSleep->sleep_score }})@endif</p>
   @endif
-  <div class="row">
-    <label class="field"><span>Douleur ou gêne ? Où</span><input name="pain_zone" maxlength="60" placeholder="Mollet gauche…" value="{{ old('pain_zone') }}"></label>
-    <label class="field"><span>Intensité (1-10)</span><input type="number" name="pain_intensity" min="1" max="10" value="{{ old('pain_intensity') }}"></label>
-  </div>
+  <label class="field"><span>Douleurs ou gênes ?</span><textarea name="pain_notes" rows="3" maxlength="1000" placeholder="Mollet gauche un peu tendu au 5e km, genou droit qui tire dans les descentes…">{{ old('pain_notes') }}</textarea></label>
 </div>

@@ -190,12 +190,15 @@ class CoachProfileTest extends TestCase
         $this->actingAs($this->athlete)->get('/coach')->assertSee('Ta dernière course')->assertSee('Effort ressenti')->assertDontSee('Débriefer avec le coach');
 
         $this->actingAs($this->athlete)->post("/coach/running/courses/{$activity->id}/ressenti", [
-            'rpe' => 7, 'fatigue' => 4, 'sleep' => 2, 'pain_zone' => 'mollet gauche', 'pain_intensity' => 5,
+            'rpe' => 7, 'freshness' => 2, 'sleep' => 2, 'pain_notes' => 'Mollet gauche tendu, genou droit qui tire dans les descentes
+',
         ])->assertSessionHasNoErrors();
 
+        // Forme saisie 2/5 (5 = pleine forme) : gardée en fatigue 4/5 (5 = épuisé), l'échelle du coach.
         $feedback = Feedback::sole();
         $this->assertSame(['form', 7, 4, 2], [$feedback->source, $feedback->rpe, $feedback->fatigue, $feedback->sleep]);
-        $this->assertSame([['zone' => 'mollet gauche', 'intensity' => 5]], $feedback->pains);
+        $this->assertSame([['note' => 'Mollet gauche tendu, genou droit qui tire dans les descentes']], $feedback->pains);
+        $this->assertSame('« Mollet gauche tendu, genou droit qui tire dans les descentes »', $feedback->painsLabel());
         $this->assertSame(7, $activity->fresh()->rpe);
         // Ressenti donné : la carte propose le débrief.
         $this->actingAs($this->athlete)->get('/coach')->assertDontSee('Effort ressenti')->assertSee('Débriefer avec le coach');
@@ -217,12 +220,12 @@ class CoachProfileTest extends TestCase
         $this->assertStringContainsString('Sommeil de la nuit précédente, mesuré par la montre : 7h12 (score 81)', app(AthleteContext::class)->build($this->athlete, $debrief));
     }
 
-    public function test_quick_feedback_requires_effort_and_fatigue_and_a_pain_intensity_with_its_zone(): void
+    public function test_quick_feedback_requires_effort_and_form(): void
     {
         $activity = RunningActivity::factory()->for($this->athlete)->create();
 
-        $this->actingAs($this->athlete)->post("/coach/running/courses/{$activity->id}/ressenti", ['pain_zone' => 'genou'])
-            ->assertSessionHasErrors(['rpe', 'fatigue', 'pain_intensity' => 'Indique l\'intensité de la douleur (1 à 10).']);
+        $this->actingAs($this->athlete)->post("/coach/running/courses/{$activity->id}/ressenti", ['pain_notes' => 'genou'])
+            ->assertSessionHasErrors(['rpe', 'freshness' => 'Le champ forme avant la séance est obligatoire.']);
 
         $this->assertDatabaseCount('coach_feedbacks', 0);
     }
@@ -231,7 +234,7 @@ class CoachProfileTest extends TestCase
     {
         $activity = RunningActivity::factory()->create();
 
-        $this->actingAs($this->athlete)->post("/coach/running/courses/{$activity->id}/ressenti", ['rpe' => 5, 'fatigue' => 2])->assertNotFound();
+        $this->actingAs($this->athlete)->post("/coach/running/courses/{$activity->id}/ressenti", ['rpe' => 5, 'freshness' => 4])->assertNotFound();
 
         $this->assertDatabaseCount('coach_feedbacks', 0);
     }
@@ -239,10 +242,10 @@ class CoachProfileTest extends TestCase
     public function test_logging_a_run_with_its_feedback_records_both(): void
     {
         $this->actingAs($this->athlete)->post('/coach/running/courses', [
-            'date' => today()->toDateString(), 'distance_km' => '10', 'duration' => '55:00', 'rpe' => 6, 'fatigue' => 3,
+            'date' => today()->toDateString(), 'distance_km' => '10', 'duration' => '55:00', 'rpe' => 6, 'freshness' => 5,
         ])->assertRedirect(route('coach.index'));
 
         $feedback = Feedback::sole();
-        $this->assertSame([RunningActivity::sole()->id, 'form', 3], [$feedback->activity_id, $feedback->source, $feedback->fatigue]);
+        $this->assertSame([RunningActivity::sole()->id, 'form', 1], [$feedback->activity_id, $feedback->source, $feedback->fatigue]);
     }
 }

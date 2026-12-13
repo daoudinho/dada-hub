@@ -6,17 +6,19 @@ use App\Modules\Coach\Models\Feedback;
 use App\Modules\Coach\Models\RunningActivity;
 
 /**
- * Enregistre un ressenti rapide (formulaire) pour une course.
+ * Enregistre un ressenti rapide (formulaire) pour une course. La forme saisie (5 = pleine forme) est gardée en fatigue
+ * (5 = épuisé), l'échelle commune avec le coach ; les douleurs, décrites librement, sont gardées en note.
  */
 class QuickFeedback
 {
     /**
-     * @param  array{rpe?: ?int, fatigue?: ?int, sleep?: ?int, pain_zone?: ?string, pain_intensity?: ?int}  $data
+     * @param  array{rpe?: ?int, freshness?: ?int, sleep?: ?int, pain_notes?: ?string}  $data
      */
     public function record(RunningActivity $activity, array $data): ?Feedback
     {
-        $pains = filled($data['pain_zone'] ?? null) ? [['zone' => $data['pain_zone'], 'intensity' => (int) $data['pain_intensity']]] : null;
-        if (! isset($data['rpe']) && ! isset($data['fatigue']) && ! isset($data['sleep']) && ! $pains) {
+        $fatigue = isset($data['freshness']) ? 6 - (int) $data['freshness'] : null;
+        $pains = filled($data['pain_notes'] ?? null) ? [['note' => trim($data['pain_notes'])]] : null;
+        if (! isset($data['rpe']) && ! $fatigue && ! isset($data['sleep']) && ! $pains) {
             return null;
         }
 
@@ -25,7 +27,7 @@ class QuickFeedback
             'activity_id' => $activity->id,
             'session_id' => $activity->session_id,
             'rpe' => $data['rpe'] ?? null,
-            'fatigue' => $data['fatigue'] ?? null,
+            'fatigue' => $fatigue,
             'sleep' => $data['sleep'] ?? null,
             'pains' => $pains,
         ]);

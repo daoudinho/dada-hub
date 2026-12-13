@@ -278,7 +278,7 @@ class AthleteContext
             'Strava' => StravaAccount::ownedBy($user)->exists(),
         ]));
 
-        $feelings = 'Le ressenti (effort, fatigue, sommeil, douleur avec zone et intensité) est saisi par l\'athlète dans une carte rapide après chaque course.';
+        $feelings = 'Le ressenti (effort, forme avant la séance, sommeil, douleurs décrites librement) est saisi par l\'athlète dans une carte rapide après chaque course.';
 
         return $sources
             ? '- '.implode(' et ', $sources).' relié : chaque course arrive automatiquement et valide la séance prévue du jour. Tu reçois au débrief distance, durée, allure, '
@@ -497,7 +497,8 @@ class AthleteContext
                     .'. Ne demande pas la durée ; seulement la qualité ressentie si la séance s\'est mal passée.';
             }
             if ($quick = Feedback::where('activity_id', $activity->id)->where('source', 'form')->latest()->first()) {
-                $lines[] = 'Ressenti déjà saisi : '.$quick->scoresLabel().($quick->pains ? ', douleurs : '.$quick->painsLabel() : '').'. Ne le redemande pas, creuse-le.';
+                $lines[] = 'Ressenti déjà saisi : '.$quick->scoresLabel().($quick->pains ? ', douleurs : '.$quick->painsLabel() : '').'. Ne le redemande pas, creuse-le'
+                    .($quick->maxPain() === 0 && $quick->pains ? ' (douleurs décrites sans note : fais préciser l\'intensité de chacune sur 10, puis enregistre-les avec record_feedback)' : '').'.';
             }
             array_push($lines, ...$this->runInsights->coachReading($activity, withSleep: ! $night));
             $lines[] = 'Commence par une lecture courte des métriques (écarts avec la cible, points positifs), puis pose tes questions une ou deux à la fois : '

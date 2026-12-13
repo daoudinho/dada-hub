@@ -29,8 +29,11 @@ class CoachConversation
         private CoachTools $tools,
     ) {}
 
+    /** Ouvre une discussion ; les plus anciennes, devenues inutiles, sont purgées au passage (Conversation::purgeStale). */
     public function start(User $user, string $kind, string $title, ?RunningSession $session = null, ?RunningActivity $activity = null, ?PlannedWorkout $plannedWorkout = null): Conversation
     {
+        Conversation::purgeStale($user);
+
         $conversation = new Conversation([
             'kind' => $kind,
             'title' => $title,

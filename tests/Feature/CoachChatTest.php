@@ -438,6 +438,31 @@ class CoachChatTest extends TestCase
         return $account;
     }
 
+    public function test_starting_a_conversation_purges_those_without_messages_for_two_weeks(): void
+    {
+        $this->travelTo('2026-03-01 10:00');
+        $stale = Conversation::factory()->for($this->athlete)->create();
+        $stale->messages()->create(['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Salut']], 'display_text' => 'Salut']);
+        $closedDebrief = Conversation::factory()->for($this->athlete)->create(['kind' => 'debrief', 'status' => 'closed']);
+        $onboarding = Conversation::factory()->for($this->athlete)->create(['kind' => 'onboarding']);
+        $pendingDebrief = Conversation::factory()->for($this->athlete)->create(['kind' => 'debrief', 'status' => 'pending']);
+        $stillActive = Conversation::factory()->for($this->athlete)->create();
+        $awaitingAnswer = $this->proposal('plan', ['sessions' => []])->conversation;
+        $otherAthletes = Conversation::factory()->create();
+
+        $this->travelTo('2026-03-17 10:00');
+        $stillActive->messages()->create(['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Toujours là']], 'display_text' => 'Toujours là']);
+        $this->actingAs($this->athlete)->post(route('coach.chat.store'))->assertRedirect();
+
+        $this->assertModelMissing($stale);
+        $this->assertModelMissing($closedDebrief);
+        $this->assertDatabaseMissing('coach_messages', ['conversation_id' => $stale->id]);
+        foreach ([$onboarding, $pendingDebrief, $stillActive, $awaitingAnswer, $otherAthletes] as $kept) {
+            $this->assertModelExists($kept);
+        }
+        $this->assertSame(1, Conversation::ownedBy($this->athlete)->where('created_at', '>=', today())->count());
+    }
+
     private function startConversation(string $kind = 'onboarding', ?RunningActivity $activity = null): Conversation
     {
         return Conversation::factory()->for($this->athlete)->create([

@@ -6,7 +6,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Ressenti rapide : effort, fatigue, sommeil, et une douleur éventuelle (zone et intensité).
+ * Ressenti rapide : effort, forme avant la séance (5 = pleine forme), sommeil, et les douleurs éventuelles décrites librement.
  */
 class QuickFeedbackRequest extends FormRequest
 {
@@ -24,10 +24,9 @@ class QuickFeedbackRequest extends FormRequest
     {
         return [
             'rpe' => [$required ? 'required' : 'nullable', 'integer', 'between:1,10'],
-            'fatigue' => [$required ? 'required' : 'nullable', 'integer', 'between:1,5'],
+            'freshness' => [$required ? 'required' : 'nullable', 'integer', 'between:1,5'],
             'sleep' => ['nullable', 'integer', 'between:1,5'],
-            'pain_zone' => ['nullable', 'required_with:pain_intensity', 'string', 'max:60'],
-            'pain_intensity' => ['nullable', 'required_with:pain_zone', 'integer', 'between:1,10'],
+            'pain_notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -37,16 +36,5 @@ class QuickFeedbackRequest extends FormRequest
     public function rules(): array
     {
         return self::feedbackRules();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'pain_intensity.required_with' => 'Indique l\'intensité de la douleur (1 à 10).',
-            'pain_zone.required_with' => 'Indique où se situe la douleur.',
-        ];
     }
 }
