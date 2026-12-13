@@ -38,9 +38,9 @@ return [
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-5.5'), // recherche web libre
-        'extract_model' => env('OPENAI_EXTRACT_MODEL', 'gpt-5-nano'), // extraction depuis les pages des sources
-        // Effort de raisonnement des modèles qui raisonnent (gpt-5-nano : minimal). Vide pour un modèle qui ne raisonne pas.
-        'extract_reasoning' => env('OPENAI_EXTRACT_REASONING', 'minimal'),
+        'extract_model' => env('OPENAI_EXTRACT_MODEL', 'gpt-6-luna'), // extraction depuis les pages des sources
+        // Effort de raisonnement des modèles qui raisonnent (gpt-6-luna : none, low, medium…). Vide pour un modèle qui ne raisonne pas.
+        'extract_reasoning' => env('OPENAI_EXTRACT_REASONING', 'none'),
     ],
 
     'anthropic' => [
